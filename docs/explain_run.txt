@@ -1,0 +1,858 @@
+﻿Timing is on.
+      db      |                                        pg_version                                        
+--------------+------------------------------------------------------------------------------------------
+ lending_club | PostgreSQL 15.20 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+(1 row)
+
+Time: 1.710 ms
+              name               | setting | unit 
+---------------------------------+---------+------
+ effective_cache_size            | 524288  | 8kB
+ max_parallel_workers_per_gather | 2       | 
+ min_parallel_table_scan_size    | 1024    | 8kB
+ random_page_cost                | 4       | 
+ seq_page_cost                   | 1       | 
+ shared_buffers                  | 16384   | 8kB
+ work_mem                        | 4096    | kB
+(7 rows)
+
+Time: 3.532 ms
+docker : psql:/tmp/optimization.sql:21: NOTICE:  index "idx_loan_status" does not exist, skipping
+строка:1 знак:1
++ docker exec -i lending_club_db psql -U postgres -d lending_club -f /t ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (psql:/tmp/optim...exist, skipping:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+DROP INDEX
+Time: 0.337 ms
+DROP INDEX
+Time: 0.161 ms
+DROP INDEX
+Time: 0.241 ms
+DROP INDEX
+Time: 0.300 ms
+DROP INDEX
+Time: 0.407 ms
+psql:/tmp/optimization.sql:22: NOTICE:  index "idx_loan_grade" does not exist, skipping
+psql:/tmp/optimization.sql:23: NOTICE:  index "idx_application_issue_d" does not exist, skipping
+psql:/tmp/optimization.sql:24: NOTICE:  index "idx_application_purpose" does not exist, skipping
+psql:/tmp/optimization.sql:25: NOTICE:  index "idx_applicant_state" does not exist, skipping
+psql:/tmp/optimization.sql:26: NOTICE:  index "idx_application_type" does not exist, skipping
+DROP INDEX
+Time: 0.535 ms
+DROP INDEX
+Time: 0.534 ms
+psql:/tmp/optimization.sql:27: NOTICE:  index "idx_application_desc_gin" does not exist, skipping
+psql:/tmp/optimization.sql:28: NOTICE:  index "ix_opt_app_issue_brin" does not exist, skipping
+DROP INDEX
+Time: 0.791 ms
+psql:/tmp/optimization.sql:29: NOTICE:  index "ix_opt_loan_app_cover" does not exist, skipping
+DROP INDEX
+Time: 1.624 ms
+DROP INDEX
+Time: 0.326 ms
+psql:/tmp/optimization.sql:30: NOTICE:  index "ix_opt_loan_status_cover" does not exist, skipping
+psql:/tmp/optimization.sql:31: NOTICE:  index "ix_opt_perf_loan_cover" does not exist, skipping
+DROP INDEX
+Time: 0.794 ms
+psql:/tmp/optimization.sql:32: NOTICE:  index "ix_opt_profile_app_cover" does not exist, skipping
+psql:/tmp/optimization.sql:33: NOTICE:  index "ix_opt_credit_app_cover" does not exist, skipping
+DROP INDEX
+Time: 0.572 ms
+DROP INDEX
+Time: 0.269 ms
+DROP INDEX
+Time: 0.618 ms
+psql:/tmp/optimization.sql:34: NOTICE:  index "ix_opt_app_purpose_cover" does not exist, skipping
+psql:/tmp/optimization.sql:35: NOTICE:  index "ix_opt_app_desc_gin" does not exist, skipping
+DROP INDEX
+Time: 0.493 ms
+VACUUM
+Time: 242.844 ms
+VACUUM
+Time: 187.969 ms
+VACUUM
+Time: 197.209 ms
+VACUUM
+Time: 194.766 ms
+VACUUM
+Time: 227.185 ms
+=== Q1 BEFORE ===
+DISCARD ALL
+Time: 0.438 ms
+                                                                                 QUERY PLAN                                                                                  
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=26104.88..26108.00 rows=5 width=86) (actual time=274.914..281.055 rows=5 loops=1)
+   Buffers: shared hit=316 read=14026, temp read=990 written=1496
+   InitPlan 1 (returns $1)
+     ->  Finalize Aggregate  (cost=6394.88..6394.89 rows=1 width=4) (actual time=18.390..18.469 rows=1 loops=1)
+           Buffers: shared hit=32 read=4321
+           ->  Gather  (cost=6394.67..6394.88 rows=2 width=4) (actual time=18.158..18.461 rows=3 loops=1)
+                 Workers Planned: 2
+                 Workers Launched: 2
+                 Buffers: shared hit=32 read=4321
+                 ->  Partial Aggregate  (cost=5394.67..5394.68 rows=1 width=4) (actual time=13.820..13.822 rows=1 loops=3)
+                       Buffers: shared hit=32 read=4321
+                       ->  Parallel Seq Scan on loan_application  (cost=0.00..5186.33 rows=83333 width=4) (actual time=0.018..7.717 rows=66667 loops=3)
+                             Buffers: shared hit=32 read=4321
+   ->  Nested Loop  (cost=19709.98..61311.80 rows=66667 width=86) (actual time=274.912..280.972 rows=5 loops=1)
+         Buffers: shared hit=316 read=14026, temp read=990 written=1496
+         ->  Gather Merge  (cost=19709.56..27307.63 rows=66667 width=41) (actual time=274.846..280.821 rows=5 loops=1)
+               Workers Planned: 1
+               Params Evaluated: $1
+               Workers Launched: 1
+               Buffers: shared hit=308 read=14014, temp read=990 written=1496
+               ->  Sort  (cost=18709.55..18807.59 rows=39216 width=41) (actual time=253.092..253.223 rows=410 loops=2)
+                     Sort Key: (round((COALESCE(lp.total_pymnt, '0'::numeric) - l.funded_amnt), 2)) DESC
+                     Sort Method: external merge  Disk: 5936kB
+                     Buffers: shared hit=276 read=9693, temp read=990 written=1496
+                     Worker 0:  Sort Method: external merge  Disk: 6000kB
+                     ->  Parallel Hash Left Join  (cost=11662.28..15717.53 rows=39216 width=41) (actual time=90.331..188.257 rows=100000 loops=2)
+                           Hash Cond: (l.loan_id = lp.loan_id)
+                           Buffers: shared hit=240 read=9693
+                           ->  Parallel Hash Join  (cost=5950.23..9902.53 rows=39216 width=30) (actual time=36.147..87.787 rows=100000 loops=2)
+                                 Hash Cond: (l.application_id = la.application_id)
+                                 Buffers: shared hit=160 read=6660
+                                 ->  Parallel Seq Scan on loan l  (cost=0.00..3643.47 rows=117647 width=22) (actual time=0.026..23.131 rows=100000 loops=2)
+                                       Buffers: shared hit=32 read=2435
+                                 ->  Parallel Hash  (cost=5603.00..5603.00 rows=27778 width=8) (actual time=35.894..35.896 rows=100000 loops=2)
+                                       Buckets: 262144 (originally 131072)  Batches: 1 (originally 1)  Memory Usage: 10912kB
+                                       Buffers: shared hit=128 read=4225
+                                       ->  Parallel Seq Scan on loan_application la  (cost=0.00..5603.00 rows=27778 width=8) (actual time=0.062..13.875 rows=100000 loops=2)
+                                             Filter: (issue_date > ($1 - 365))
+                                             Buffers: shared hit=128 read=4225
+                           ->  Parallel Hash  (cost=4241.47..4241.47 rows=117647 width=19) (actual time=53.029..53.031 rows=100000 loops=2)
+                                 Buckets: 262144  Batches: 1  Memory Usage: 13088kB
+                                 Buffers: shared hit=32 read=3033
+                                 ->  Parallel Seq Scan on loan_performance lp  (cost=0.00..4241.47 rows=117647 width=19) (actual time=0.019..25.049 rows=100000 loops=2)
+                                       Buffers: shared hit=32 read=3033
+         ->  Index Scan using applicant_profile_application_id_key on applicant_profile ap  (cost=0.42..0.51 rows=1 width=16) (actual time=0.027..0.027 rows=1 loops=5)
+               Index Cond: (application_id = l.application_id)
+               Buffers: shared hit=8 read=12
+ Planning:
+   Buffers: shared hit=196 read=25
+ Planning Time: 2.183 ms
+ Execution Time: 282.206 ms
+(51 rows)
+
+Time: 285.924 ms
+=== Q2 BEFORE ===
+DISCARD ALL
+Time: 0.104 ms
+                                                                           QUERY PLAN                                                                           
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=14432.24..14450.32 rows=100 width=144) (actual time=94.929..94.943 rows=100 loops=1)
+   Buffers: shared hit=5532
+   ->  Incremental Sort  (cost=14432.24..16524.56 rows=11575 width=144) (actual time=94.927..94.935 rows=100 loops=1)
+         Sort Key: with_ratio.grade, with_ratio.coverage
+         Presorted Key: with_ratio.grade
+         Full-sort Groups: 1  Sort Method: quicksort  Average Memory: 31kB  Peak Memory: 31kB
+         Pre-sorted Groups: 1  Sort Method: top-N heapsort  Average Memory: 43kB  Peak Memory: 43kB
+         Buffers: shared hit=5532
+         ->  Subquery Scan on with_ratio  (cost=14110.07..15701.68 rows=11575 width=144) (actual time=87.453..94.071 rows=1518 loops=1)
+               Filter: (with_ratio.coverage < 0.8)
+               Rows Removed by Filter: 283
+               Buffers: shared hit=5532
+               ->  WindowAgg  (cost=14110.07..15151.85 rows=34726 width=112) (actual time=87.448..93.473 rows=1801 loops=1)
+                     Buffers: shared hit=5532
+                     ->  Sort  (cost=14110.07..14196.89 rows=34726 width=25) (actual time=86.348..87.281 rows=8677 loops=1)
+                           Sort Key: l.grade
+                           Sort Method: quicksort  Memory: 3662kB
+                           Buffers: shared hit=5532
+                           ->  Hash Join  (cost=5901.07..11491.09 rows=34726 width=25) (actual time=31.076..77.743 rows=35090 loops=1)
+                                 Hash Cond: (lp.loan_id = l.loan_id)
+                                 Buffers: shared hit=5532
+                                 ->  Seq Scan on loan_performance lp  (cost=0.00..5065.00 rows=200000 width=17) (actual time=0.005..11.550 rows=200000 loops=1)
+                                       Buffers: shared hit=3065
+                                 ->  Hash  (cost=5467.00..5467.00 rows=34726 width=16) (actual time=30.856..30.858 rows=35090 loops=1)
+                                       Buckets: 65536  Batches: 1  Memory Usage: 2164kB
+                                       Buffers: shared hit=2467
+                                       ->  Seq Scan on loan l  (cost=0.00..5467.00 rows=34726 width=16) (actual time=0.007..25.676 rows=35090 loops=1)
+                                             Filter: ((funded_amnt > '0'::numeric) AND ((loan_status)::text = 'Charged Off'::text))
+                                             Rows Removed by Filter: 164910
+                                             Buffers: shared hit=2467
+ Planning:
+   Buffers: shared hit=38
+ Planning Time: 0.524 ms
+ Execution Time: 95.976 ms
+(34 rows)
+
+Time: 98.858 ms
+=== Q3 BEFORE ===
+DISCARD ALL
+Time: 0.203 ms
+                                                                                  QUERY PLAN                                                                                  
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=12653.34..12653.37 rows=12 width=95) (actual time=115.862..121.984 rows=13 loops=1)
+   Sort Key: (round(((100.0 * (sum(CASE WHEN ((l.loan_status)::text = 'Charged Off'::text) THEN 1 ELSE 0 END))::numeric) / (count(*))::numeric), 2)) DESC
+   Sort Method: quicksort  Memory: 26kB
+   Buffers: shared hit=2682 read=4161
+   ->  Finalize GroupAggregate  (cost=12651.26..12653.12 rows=12 width=95) (actual time=115.821..121.969 rows=13 loops=1)
+         Group Key: la.purpose
+         Buffers: shared hit=2682 read=4161
+         ->  Gather Merge  (cost=12651.26..12652.64 rows=12 width=63) (actual time=115.803..121.930 rows=25 loops=1)
+               Workers Planned: 1
+               Workers Launched: 1
+               Buffers: shared hit=2682 read=4161
+               ->  Sort  (cost=11651.25..11651.28 rows=12 width=63) (actual time=113.042..113.046 rows=12 loops=2)
+                     Sort Key: la.purpose
+                     Sort Method: quicksort  Memory: 26kB
+                     Buffers: shared hit=2682 read=4161
+                     Worker 0:  Sort Method: quicksort  Memory: 26kB
+                     ->  Partial HashAggregate  (cost=11650.89..11651.04 rows=12 width=63) (actual time=112.991..112.997 rows=12 loops=2)
+                           Group Key: la.purpose
+                           Batches: 1  Memory Usage: 24kB
+                           Buffers: shared hit=2674 read=4161
+                           Worker 0:  Batches: 1  Memory Usage: 24kB
+                           ->  Parallel Hash Join  (cost=6228.00..10180.30 rows=117647 width=31) (actual time=46.983..88.013 rows=100000 loops=2)
+                                 Hash Cond: (l.application_id = la.application_id)
+                                 Buffers: shared hit=2674 read=4161
+                                 ->  Parallel Seq Scan on loan l  (cost=0.00..3643.47 rows=117647 width=18) (actual time=0.008..6.648 rows=100000 loops=2)
+                                       Buffers: shared hit=2467
+                                 ->  Parallel Hash  (cost=5186.33..5186.33 rows=83333 width=29) (actual time=45.920..45.920 rows=100000 loops=2)
+                                       Buckets: 262144  Batches: 1  Memory Usage: 15008kB
+                                       Buffers: shared hit=192 read=4161
+                                       ->  Parallel Seq Scan on loan_application la  (cost=0.00..5186.33 rows=83333 width=29) (actual time=0.023..14.049 rows=100000 loops=2)
+                                             Buffers: shared hit=192 read=4161
+ Planning:
+   Buffers: shared hit=42 read=4
+ Planning Time: 0.622 ms
+ Execution Time: 122.085 ms
+(35 rows)
+
+Time: 123.915 ms
+=== Q4 BEFORE ===
+DISCARD ALL
+Time: 0.085 ms
+                                                                                   QUERY PLAN                                                                                   
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize GroupAggregate  (cost=16824.07..16825.19 rows=7 width=106) (actual time=182.774..187.571 rows=7 loops=1)
+   Group Key: l.grade
+   Buffers: shared hit=2558 read=4729
+   ->  Gather Merge  (cost=16824.07..16824.88 rows=7 width=106) (actual time=182.754..187.528 rows=14 loops=1)
+         Workers Planned: 1
+         Workers Launched: 1
+         Buffers: shared hit=2558 read=4729
+         ->  Sort  (cost=15824.06..15824.08 rows=7 width=106) (actual time=178.657..178.663 rows=7 loops=2)
+               Sort Key: l.grade
+               Sort Method: quicksort  Memory: 26kB
+               Buffers: shared hit=2558 read=4729
+               Worker 0:  Sort Method: quicksort  Memory: 26kB
+               ->  Partial HashAggregate  (cost=15823.84..15823.97 rows=7 width=106) (actual time=178.617..178.626 rows=7 loops=2)
+                     Group Key: l.grade
+                     Batches: 1  Memory Usage: 32kB
+                     Buffers: shared hit=2551 read=4729
+                     Worker 0:  Batches: 1  Memory Usage: 32kB
+                     ->  Parallel Hash Left Join  (cost=10092.12..14353.26 rows=117647 width=20) (actual time=100.832..156.632 rows=100000 loops=2)
+                           Hash Cond: (l.application_id = cp.application_id)
+                           Buffers: shared hit=2551 read=4729
+                           ->  Parallel Hash Left Join  (cost=5280.06..9232.36 rows=117647 width=22) (actual time=58.988..91.866 rows=100000 loops=2)
+                                 Hash Cond: (l.application_id = ap.application_id)
+                                 Buffers: shared hit=2504 read=2596
+                                 ->  Parallel Seq Scan on loan l  (cost=0.00..3643.47 rows=117647 width=16) (actual time=0.010..6.178 rows=100000 loops=2)
+                                       Buffers: shared hit=2467
+                                 ->  Parallel Hash  (cost=3809.47..3809.47 rows=117647 width=14) (actual time=57.470..57.470 rows=100000 loops=2)
+                                       Buckets: 262144  Batches: 1  Memory Usage: 11488kB
+                                       Buffers: shared hit=37 read=2596
+                                       ->  Parallel Seq Scan on applicant_profile ap  (cost=0.00..3809.47 rows=117647 width=14) (actual time=0.071..26.561 rows=100000 loops=2)
+                                             Buffers: shared hit=37 read=2596
+                           ->  Parallel Hash  (cost=3341.47..3341.47 rows=117647 width=14) (actual time=40.934..40.935 rows=100000 loops=2)
+                                 Buckets: 262144  Batches: 1  Memory Usage: 11488kB
+                                 Buffers: shared hit=32 read=2133
+                                 ->  Parallel Seq Scan on credit_profile cp  (cost=0.00..3341.47 rows=117647 width=14) (actual time=0.029..16.910 rows=100000 loops=2)
+                                       Buffers: shared hit=32 read=2133
+ Planning:
+   Buffers: shared hit=50 read=5
+ Planning Time: 1.041 ms
+ Execution Time: 187.690 ms
+(39 rows)
+
+Time: 189.227 ms
+=== Q5 BEFORE ===
+DISCARD ALL
+Time: 0.217 ms
+                                                                                  QUERY PLAN                                                                                   
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=12136.21..12136.23 rows=6 width=146) (actual time=97.957..101.855 rows=7 loops=1)
+   Sort Key: (round(sum(lp.total_pymnt), 2)) DESC NULLS LAST
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=5555
+   ->  Finalize GroupAggregate  (cost=12135.14..12136.13 rows=6 width=146) (actual time=97.920..101.842 rows=7 loops=1)
+         Group Key: l.loan_status
+         Buffers: shared hit=5555
+         ->  Gather Merge  (cost=12135.14..12135.83 rows=6 width=146) (actual time=97.895..101.795 rows=13 loops=1)
+               Workers Planned: 1
+               Workers Launched: 1
+               Buffers: shared hit=5555
+               ->  Sort  (cost=11135.13..11135.15 rows=6 width=146) (actual time=94.737..94.739 rows=6 loops=2)
+                     Sort Key: l.loan_status
+                     Sort Method: quicksort  Memory: 26kB
+                     Buffers: shared hit=5555
+                     Worker 0:  Sort Method: quicksort  Memory: 27kB
+                     ->  Partial HashAggregate  (cost=11134.95..11135.06 rows=6 width=146) (actual time=94.697..94.703 rows=6 loops=2)
+                           Group Key: l.loan_status
+                           Batches: 1  Memory Usage: 24kB
+                           Buffers: shared hit=5547
+                           Worker 0:  Batches: 1  Memory Usage: 32kB
+                           ->  Parallel Hash Join  (cost=5712.06..9664.36 rows=117647 width=27) (actual time=37.005..69.200 rows=100000 loops=2)
+                                 Hash Cond: (l.loan_id = lp.loan_id)
+                                 Buffers: shared hit=5547
+                                 ->  Parallel Seq Scan on loan l  (cost=0.00..3643.47 rows=117647 width=18) (actual time=0.004..5.869 rows=100000 loops=2)
+                                       Buffers: shared hit=2467
+                                 ->  Parallel Hash  (cost=4241.47..4241.47 rows=117647 width=25) (actual time=35.899..35.899 rows=100000 loops=2)
+                                       Buckets: 262144  Batches: 1  Memory Usage: 14304kB
+                                       Buffers: shared hit=3065
+                                       ->  Parallel Seq Scan on loan_performance lp  (cost=0.00..4241.47 rows=117647 width=25) (actual time=0.008..11.206 rows=100000 loops=2)
+                                             Buffers: shared hit=3065
+ Planning:
+   Buffers: shared hit=19
+ Planning Time: 0.799 ms
+ Execution Time: 101.951 ms
+(35 rows)
+
+Time: 103.402 ms
+CREATE INDEX
+Time: 30.970 ms
+CREATE INDEX
+Time: 181.647 ms
+CREATE INDEX
+Time: 224.561 ms
+CREATE INDEX
+Time: 122.016 ms
+CREATE INDEX
+Time: 117.069 ms
+CREATE INDEX
+Time: 112.564 ms
+CREATE INDEX
+Time: 173.165 ms
+CREATE INDEX
+Time: 78.316 ms
+VACUUM
+Time: 214.638 ms
+VACUUM
+Time: 154.682 ms
+VACUUM
+Time: 161.109 ms
+VACUUM
+Time: 126.607 ms
+VACUUM
+Time: 197.937 ms
+=== Q1 AFTER ===
+DISCARD ALL
+Time: 0.093 ms
+                                                                                      QUERY PLAN                                                                                      
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=25344.19..25347.08 rows=5 width=86) (actual time=250.986..256.357 rows=5 loops=1)
+   Buffers: shared hit=6553 read=7785, temp read=990 written=1496
+   InitPlan 1 (returns $1)
+     ->  Finalize Aggregate  (cost=6394.88..6394.89 rows=1 width=4) (actual time=19.465..19.543 rows=1 loops=1)
+           Buffers: shared hit=416 read=3937
+           ->  Gather  (cost=6394.67..6394.88 rows=2 width=4) (actual time=18.958..19.536 rows=3 loops=1)
+                 Workers Planned: 2
+                 Workers Launched: 2
+                 Buffers: shared hit=416 read=3937
+                 ->  Partial Aggregate  (cost=5394.67..5394.68 rows=1 width=4) (actual time=13.879..13.880 rows=1 loops=3)
+                       Buffers: shared hit=416 read=3937
+                       ->  Parallel Seq Scan on loan_application  (cost=0.00..5186.33 rows=83333 width=4) (actual time=0.020..6.462 rows=66667 loops=3)
+                             Buffers: shared hit=416 read=3937
+   ->  Nested Loop  (cost=18949.29..57577.76 rows=66667 width=86) (actual time=250.984..256.276 rows=5 loops=1)
+         Buffers: shared hit=6553 read=7785, temp read=990 written=1496
+         ->  Gather Merge  (cost=18948.87..26546.94 rows=66667 width=41) (actual time=250.905..256.156 rows=5 loops=1)
+               Workers Planned: 1
+               Params Evaluated: $1
+               Workers Launched: 1
+               Buffers: shared hit=6544 read=7778, temp read=990 written=1496
+               ->  Sort  (cost=17948.86..18046.90 rows=39216 width=41) (actual time=227.445..227.590 rows=410 loops=2)
+                     Sort Key: (round((COALESCE(lp.total_pymnt, '0'::numeric) - l.funded_amnt), 2)) DESC
+                     Sort Method: external merge  Disk: 5968kB
+                     Buffers: shared hit=6128 read=3841, temp read=990 written=1496
+                     Worker 0:  Sort Method: external merge  Disk: 5968kB
+                     ->  Parallel Hash Left Join  (cost=10901.59..14956.84 rows=39216 width=41) (actual time=94.679..169.669 rows=100000 loops=2)
+                           Hash Cond: (l.loan_id = lp.loan_id)
+                           Buffers: shared hit=6121 read=3841
+                           ->  Parallel Hash Join  (cost=5189.54..9141.84 rows=39216 width=30) (actual time=56.122..88.101 rows=100000 loops=2)
+                                 Hash Cond: (l.application_id = la.application_id)
+                                 Buffers: shared hit=3008 read=3841
+                                 ->  Parallel Seq Scan on loan l  (cost=0.00..3643.47 rows=117647 width=22) (actual time=0.004..6.343 rows=100000 loops=2)
+                                       Buffers: shared hit=2467
+                                 ->  Parallel Hash  (cost=4842.31..4842.31 rows=27778 width=8) (actual time=54.134..54.135 rows=100000 loops=2)
+                                       Buckets: 262144 (originally 131072)  Batches: 1 (originally 1)  Memory Usage: 10912kB
+                                       Buffers: shared hit=541 read=3841
+                                       ->  Parallel Bitmap Heap Scan on loan_application la  (cost=29.07..4842.31 rows=27778 width=8) (actual time=0.346..32.030 rows=100000 loops=2)
+                                             Recheck Cond: (issue_date > ($1 - 365))
+                                             Heap Blocks: lossy=2146
+                                             Buffers: shared hit=541 read=3841
+                                             ->  Bitmap Index Scan on ix_opt_app_issue_brin  (cost=0.00..12.41 rows=73638 width=0) (actual time=0.328..0.328 rows=43530 loops=1)
+                                                   Index Cond: (issue_date > ($1 - 365))
+                                                   Buffers: shared hit=29
+                           ->  Parallel Hash  (cost=4241.47..4241.47 rows=117647 width=19) (actual time=37.693..37.693 rows=100000 loops=2)
+                                 Buckets: 262144  Batches: 1  Memory Usage: 13056kB
+                                 Buffers: shared hit=3065
+                                 ->  Parallel Seq Scan on loan_performance lp  (cost=0.00..4241.47 rows=117647 width=19) (actual time=0.013..14.161 rows=100000 loops=2)
+                                       Buffers: shared hit=3065
+         ->  Index Only Scan using ix_opt_profile_app_cover on applicant_profile ap  (cost=0.42..0.46 rows=1 width=16) (actual time=0.021..0.021 rows=1 loops=5)
+               Index Cond: (application_id = l.application_id)
+               Heap Fetches: 0
+               Buffers: shared hit=9 read=7
+ Planning:
+   Buffers: shared hit=154 read=15
+ Planning Time: 1.835 ms
+ Execution Time: 257.410 ms
+(56 rows)
+
+Time: 260.008 ms
+=== Q2 AFTER ===
+DISCARD ALL
+Time: 0.091 ms
+                                                                                         QUERY PLAN                                                                                         
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=10588.15..10606.22 rows=100 width=144) (actual time=63.861..63.875 rows=100 loops=1)
+   Buffers: shared hit=3067 read=214
+   ->  Incremental Sort  (cost=10588.15..12709.85 rows=11738 width=144) (actual time=63.860..63.867 rows=100 loops=1)
+         Sort Key: with_ratio.grade, with_ratio.coverage
+         Presorted Key: with_ratio.grade
+         Full-sort Groups: 1  Sort Method: quicksort  Average Memory: 31kB  Peak Memory: 31kB
+         Pre-sorted Groups: 1  Sort Method: top-N heapsort  Average Memory: 43kB  Peak Memory: 43kB
+         Buffers: shared hit=3067 read=214
+         ->  Subquery Scan on with_ratio  (cost=10261.45..11875.38 rows=11738 width=144) (actual time=58.358..63.034 rows=1518 loops=1)
+               Filter: (with_ratio.coverage < 0.8)
+               Rows Removed by Filter: 283
+               Buffers: shared hit=3067 read=214
+               ->  WindowAgg  (cost=10261.45..11317.84 rows=35213 width=112) (actual time=58.353..62.445 rows=1801 loops=1)
+                     Buffers: shared hit=3067 read=214
+                     ->  Sort  (cost=10261.45..10349.48 rows=35213 width=25) (actual time=57.441..57.892 rows=8677 loops=1)
+                           Sort Key: l.grade
+                           Sort Method: quicksort  Memory: 3662kB
+                           Buffers: shared hit=3067 read=214
+                           ->  Hash Join  (cost=2012.19..7602.20 rows=35213 width=25) (actual time=12.595..49.696 rows=35090 loops=1)
+                                 Hash Cond: (lp.loan_id = l.loan_id)
+                                 Buffers: shared hit=3067 read=214
+                                 ->  Seq Scan on loan_performance lp  (cost=0.00..5065.00 rows=200000 width=17) (actual time=0.004..10.321 rows=200000 loops=1)
+                                       Buffers: shared hit=3065
+                                 ->  Hash  (cost=1572.02..1572.02 rows=35213 width=16) (actual time=12.334..12.335 rows=35090 loops=1)
+                                       Buckets: 65536  Batches: 1  Memory Usage: 2164kB
+                                       Buffers: shared hit=2 read=214
+                                       ->  Index Only Scan using ix_opt_loan_status_cover on loan l  (cost=0.42..1572.02 rows=35213 width=16) (actual time=0.052..7.354 rows=35090 loops=1)
+                                             Index Cond: (loan_status = 'Charged Off'::text)
+                                             Filter: (funded_amnt > '0'::numeric)
+                                             Heap Fetches: 6
+                                             Buffers: shared hit=2 read=214
+ Planning:
+   Buffers: shared hit=32
+ Planning Time: 0.481 ms
+ Execution Time: 64.811 ms
+(35 rows)
+
+Time: 65.906 ms
+=== Q3 AFTER ===
+DISCARD ALL
+Time: 0.114 ms
+                                                                                 QUERY PLAN                                                                                  
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=12653.34..12653.37 rows=12 width=95) (actual time=87.649..91.615 rows=13 loops=1)
+   Sort Key: (round(((100.0 * (sum(CASE WHEN ((l.loan_status)::text = 'Charged Off'::text) THEN 1 ELSE 0 END))::numeric) / (count(*))::numeric), 2)) DESC
+   Sort Method: quicksort  Memory: 26kB
+   Buffers: shared hit=6843
+   ->  Finalize GroupAggregate  (cost=12651.26..12653.12 rows=12 width=95) (actual time=87.608..91.602 rows=13 loops=1)
+         Group Key: la.purpose
+         Buffers: shared hit=6843
+         ->  Gather Merge  (cost=12651.26..12652.64 rows=12 width=63) (actual time=87.593..91.564 rows=25 loops=1)
+               Workers Planned: 1
+               Workers Launched: 1
+               Buffers: shared hit=6843
+               ->  Sort  (cost=11651.25..11651.28 rows=12 width=63) (actual time=84.205..84.208 rows=12 loops=2)
+                     Sort Key: la.purpose
+                     Sort Method: quicksort  Memory: 26kB
+                     Buffers: shared hit=6843
+                     Worker 0:  Sort Method: quicksort  Memory: 26kB
+                     ->  Partial HashAggregate  (cost=11650.89..11651.04 rows=12 width=63) (actual time=84.152..84.159 rows=12 loops=2)
+                           Group Key: la.purpose
+                           Batches: 1  Memory Usage: 24kB
+                           Buffers: shared hit=6835
+                           Worker 0:  Batches: 1  Memory Usage: 24kB
+                           ->  Parallel Hash Join  (cost=6228.00..10180.30 rows=117647 width=31) (actual time=33.579..63.313 rows=100000 loops=2)
+                                 Hash Cond: (l.application_id = la.application_id)
+                                 Buffers: shared hit=6835
+                                 ->  Parallel Seq Scan on loan l  (cost=0.00..3643.47 rows=117647 width=18) (actual time=0.005..5.597 rows=100000 loops=2)
+                                       Buffers: shared hit=2467
+                                 ->  Parallel Hash  (cost=5186.33..5186.33 rows=83333 width=29) (actual time=32.736..32.736 rows=100000 loops=2)
+                                       Buckets: 262144  Batches: 1  Memory Usage: 15008kB
+                                       Buffers: shared hit=4353
+                                       ->  Parallel Seq Scan on loan_application la  (cost=0.00..5186.33 rows=83333 width=29) (actual time=0.012..9.388 rows=100000 loops=2)
+                                             Buffers: shared hit=4353
+ Planning:
+   Buffers: shared hit=22
+ Planning Time: 0.338 ms
+ Execution Time: 91.711 ms
+(35 rows)
+
+Time: 92.475 ms
+=== Q4 AFTER ===
+DISCARD ALL
+Time: 0.097 ms
+                                                                                  QUERY PLAN                                                                                   
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize GroupAggregate  (cost=16824.07..16825.19 rows=7 width=106) (actual time=130.679..134.939 rows=7 loops=1)
+   Group Key: l.grade
+   Buffers: shared hit=7287
+   ->  Gather Merge  (cost=16824.07..16824.88 rows=7 width=106) (actual time=130.662..134.902 rows=14 loops=1)
+         Workers Planned: 1
+         Workers Launched: 1
+         Buffers: shared hit=7287
+         ->  Sort  (cost=15824.06..15824.08 rows=7 width=106) (actual time=127.366..127.370 rows=7 loops=2)
+               Sort Key: l.grade
+               Sort Method: quicksort  Memory: 26kB
+               Buffers: shared hit=7287
+               Worker 0:  Sort Method: quicksort  Memory: 26kB
+               ->  Partial HashAggregate  (cost=15823.84..15823.97 rows=7 width=106) (actual time=127.329..127.336 rows=7 loops=2)
+                     Group Key: l.grade
+                     Batches: 1  Memory Usage: 32kB
+                     Buffers: shared hit=7280
+                     Worker 0:  Batches: 1  Memory Usage: 32kB
+                     ->  Parallel Hash Left Join  (cost=10092.12..14353.26 rows=117647 width=20) (actual time=53.717..105.679 rows=100000 loops=2)
+                           Hash Cond: (l.application_id = cp.application_id)
+                           Buffers: shared hit=7280
+                           ->  Parallel Hash Left Join  (cost=5280.06..9232.36 rows=117647 width=22) (actual time=27.231..58.226 rows=100000 loops=2)
+                                 Hash Cond: (l.application_id = ap.application_id)
+                                 Buffers: shared hit=5100
+                                 ->  Parallel Seq Scan on loan l  (cost=0.00..3643.47 rows=117647 width=16) (actual time=0.011..5.904 rows=100000 loops=2)
+                                       Buffers: shared hit=2467
+                                 ->  Parallel Hash  (cost=3809.47..3809.47 rows=117647 width=14) (actual time=25.921..25.921 rows=100000 loops=2)
+                                       Buckets: 262144  Batches: 1  Memory Usage: 11488kB
+                                       Buffers: shared hit=2633
+                                       ->  Parallel Seq Scan on applicant_profile ap  (cost=0.00..3809.47 rows=117647 width=14) (actual time=0.006..8.511 rows=100000 loops=2)
+                                             Buffers: shared hit=2633
+                           ->  Parallel Hash  (cost=3341.47..3341.47 rows=117647 width=14) (actual time=25.722..25.723 rows=100000 loops=2)
+                                 Buckets: 262144  Batches: 1  Memory Usage: 11456kB
+                                 Buffers: shared hit=2165
+                                 ->  Parallel Seq Scan on credit_profile cp  (cost=0.00..3341.47 rows=117647 width=14) (actual time=0.008..7.705 rows=100000 loops=2)
+                                       Buffers: shared hit=2165
+ Planning:
+   Buffers: shared hit=49 read=5
+ Planning Time: 0.553 ms
+ Execution Time: 135.049 ms
+(39 rows)
+
+Time: 136.019 ms
+=== Q5 AFTER ===
+DISCARD ALL
+Time: 0.416 ms
+                                                                                  QUERY PLAN                                                                                   
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=12136.21..12136.23 rows=6 width=146) (actual time=96.812..99.753 rows=7 loops=1)
+   Sort Key: (round(sum(lp.total_pymnt), 2)) DESC NULLS LAST
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=5555
+   ->  Finalize GroupAggregate  (cost=12135.14..12136.13 rows=6 width=146) (actual time=96.775..99.740 rows=7 loops=1)
+         Group Key: l.loan_status
+         Buffers: shared hit=5555
+         ->  Gather Merge  (cost=12135.14..12135.83 rows=6 width=146) (actual time=96.760..99.703 rows=13 loops=1)
+               Workers Planned: 1
+               Workers Launched: 1
+               Buffers: shared hit=5555
+               ->  Sort  (cost=11135.13..11135.15 rows=6 width=146) (actual time=93.370..93.372 rows=6 loops=2)
+                     Sort Key: l.loan_status
+                     Sort Method: quicksort  Memory: 26kB
+                     Buffers: shared hit=5555
+                     Worker 0:  Sort Method: quicksort  Memory: 27kB
+                     ->  Partial HashAggregate  (cost=11134.95..11135.06 rows=6 width=146) (actual time=93.327..93.334 rows=6 loops=2)
+                           Group Key: l.loan_status
+                           Batches: 1  Memory Usage: 24kB
+                           Buffers: shared hit=5547
+                           Worker 0:  Batches: 1  Memory Usage: 32kB
+                           ->  Parallel Hash Join  (cost=5712.06..9664.36 rows=117647 width=27) (actual time=37.917..68.567 rows=100000 loops=2)
+                                 Hash Cond: (l.loan_id = lp.loan_id)
+                                 Buffers: shared hit=5547
+                                 ->  Parallel Seq Scan on loan l  (cost=0.00..3643.47 rows=117647 width=18) (actual time=0.005..5.529 rows=100000 loops=2)
+                                       Buffers: shared hit=2467
+                                 ->  Parallel Hash  (cost=4241.47..4241.47 rows=117647 width=25) (actual time=36.714..36.715 rows=100000 loops=2)
+                                       Buckets: 262144  Batches: 1  Memory Usage: 14272kB
+                                       Buffers: shared hit=3065
+                                       ->  Parallel Seq Scan on loan_performance lp  (cost=0.00..4241.47 rows=117647 width=25) (actual time=0.009..11.466 rows=100000 loops=2)
+                                             Buffers: shared hit=3065
+ Planning:
+   Buffers: shared hit=16
+ Planning Time: 0.287 ms
+ Execution Time: 99.850 ms
+(35 rows)
+
+Time: 100.578 ms
+=== Q6 GIN FTS ===
+DISCARD ALL
+Time: 0.069 ms
+                                                                      QUERY PLAN                                                                      
+------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=24.96..24.97 rows=1 width=28) (actual time=0.144..0.145 rows=1 loops=1)
+   Buffers: shared hit=11
+   ->  Sort  (cost=24.96..24.97 rows=1 width=28) (actual time=0.143..0.144 rows=1 loops=1)
+         Sort Key: (ts_rank(to_tsvector('english'::regconfig, COALESCE(la.description, ''::text)), '''consolid'' & ''debt'''::tsquery)) DESC
+         Sort Method: quicksort  Memory: 25kB
+         Buffers: shared hit=11
+         ->  Nested Loop  (cost=12.42..24.95 rows=1 width=28) (actual time=0.118..0.119 rows=1 loops=1)
+               Buffers: shared hit=8
+               ->  Bitmap Heap Scan on loan_application la  (cost=12.00..16.26 rows=1 width=235) (actual time=0.013..0.014 rows=1 loops=1)
+                     Recheck Cond: (to_tsvector('english'::regconfig, COALESCE(description, ''::text)) @@ '''consolid'' & ''debt'''::tsquery)
+                     Heap Blocks: exact=1
+                     Buffers: shared hit=4
+                     ->  Bitmap Index Scan on ix_opt_app_desc_gin  (cost=0.00..12.00 rows=1 width=0) (actual time=0.010..0.010 rows=1 loops=1)
+                           Index Cond: (to_tsvector('english'::regconfig, COALESCE(description, ''::text)) @@ '''consolid'' & ''debt'''::tsquery)
+                           Buffers: shared hit=3
+               ->  Index Only Scan using ix_opt_loan_app_cover on loan l  (cost=0.42..8.44 rows=1 width=20) (actual time=0.009..0.009 rows=1 loops=1)
+                     Index Cond: (application_id = la.application_id)
+                     Heap Fetches: 0
+                     Buffers: shared hit=4
+ Planning:
+   Buffers: shared hit=39 read=1
+ Planning Time: 0.418 ms
+ Execution Time: 0.192 ms
+(23 rows)
+
+Time: 2.871 ms
+=== Q1 REWRITTEN ===
+DISCARD ALL
+Time: 0.068 ms
+                                                                                     QUERY PLAN                                                                                      
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=30188.40..30200.86 rows=5 width=86) (actual time=155.339..161.433 rows=5 loops=1)
+   Buffers: shared hit=9998 read=7, temp read=988 written=1301
+   CTE bounds
+     ->  Finalize Aggregate  (cost=6394.88..6394.89 rows=1 width=4) (actual time=14.924..17.029 rows=1 loops=1)
+           Buffers: shared hit=4353
+           ->  Gather  (cost=6394.67..6394.88 rows=2 width=4) (actual time=14.724..17.019 rows=3 loops=1)
+                 Workers Planned: 2
+                 Workers Launched: 2
+                 Buffers: shared hit=4353
+                 ->  Partial Aggregate  (cost=5394.67..5394.68 rows=1 width=4) (actual time=10.431..10.431 rows=1 loops=3)
+                       Buffers: shared hit=4353
+                       ->  Parallel Seq Scan on loan_application  (cost=0.00..5186.33 rows=83333 width=4) (actual time=0.012..4.676 rows=66667 loops=3)
+                             Buffers: shared hit=4353
+   ->  Nested Loop  (cost=23793.51..190009.50 rows=66667 width=86) (actual time=155.338..159.324 rows=5 loops=1)
+         Buffers: shared hit=9998 read=7, temp read=988 written=1301
+         ->  Nested Loop  (cost=23793.09..158978.67 rows=66667 width=41) (actual time=155.282..159.246 rows=5 loops=1)
+               Join Filter: (la.issue_date > b.cutoff)
+               Buffers: shared hit=9982 read=7, temp read=988 written=1301
+               ->  Nested Loop  (cost=23793.09..154478.66 rows=200000 width=45) (actual time=140.352..144.308 rows=5 loops=1)
+                     Buffers: shared hit=5629 read=7, temp read=988 written=1301
+                     ->  Gather Merge  (cost=23792.67..46586.78 rows=200000 width=33) (actual time=140.299..144.018 rows=5 loops=1)
+                           Workers Planned: 1
+                           Workers Launched: 1
+                           Buffers: shared hit=5616, temp read=988 written=1301
+                           ->  Sort  (cost=22792.66..23086.77 rows=117647 width=33) (actual time=136.888..137.033 rows=455 loops=2)
+                                 Sort Key: (round((COALESCE(lp.total_pymnt, '0'::numeric) - l.funded_amnt), 2)) DESC
+                                 Sort Method: external merge  Disk: 5112kB
+                                 Buffers: shared hit=5616, temp read=988 written=1301
+                                 Worker 0:  Sort Method: external merge  Disk: 5264kB
+                                 ->  Parallel Hash Left Join  (cost=5712.06..9664.36 rows=117647 width=33) (actual time=37.936..87.026 rows=100000 loops=2)
+                                       Hash Cond: (l.loan_id = lp.loan_id)
+                                       Buffers: shared hit=5580
+                                       ->  Parallel Seq Scan on loan l  (cost=0.00..3643.47 rows=117647 width=22) (actual time=0.005..6.047 rows=100000 loops=2)
+                                             Buffers: shared hit=2467
+                                       ->  Parallel Hash  (cost=4241.47..4241.47 rows=117647 width=19) (actual time=36.990..36.993 rows=100000 loops=2)
+                                             Buckets: 262144  Batches: 1  Memory Usage: 13056kB
+                                             Buffers: shared hit=3065
+                                             ->  Parallel Seq Scan on loan_performance lp  (cost=0.00..4241.47 rows=117647 width=19) (actual time=0.008..13.995 rows=100000 loops=2)
+                                                   Buffers: shared hit=3065
+                     ->  Index Scan using loan_application_pkey on loan_application la  (cost=0.42..0.54 rows=1 width=12) (actual time=0.055..0.055 rows=1 loops=5)
+                           Index Cond: (application_id = l.application_id)
+                           Buffers: shared hit=13 read=7
+               ->  CTE Scan on bounds b  (cost=0.00..0.02 rows=1 width=4) (actual time=2.986..2.986 rows=1 loops=5)
+                     Buffers: shared hit=4353
+         ->  Index Only Scan using ix_opt_profile_app_cover on applicant_profile ap  (cost=0.42..0.46 rows=1 width=16) (actual time=0.012..0.012 rows=1 loops=5)
+               Index Cond: (application_id = l.application_id)
+               Heap Fetches: 0
+               Buffers: shared hit=16
+ Planning:
+   Buffers: shared hit=114
+ Planning Time: 1.699 ms
+ Execution Time: 162.516 ms
+(52 rows)
+
+Time: 164.828 ms
+=== Q4 TUNED ===
+DISCARD ALL
+Time: 0.097 ms
+SET
+Time: 0.235 ms
+SET
+Time: 0.087 ms
+SET
+Time: 0.267 ms
+                                                                                                     QUERY PLAN                                                                                                     
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize GroupAggregate  (cost=14214.09..14216.18 rows=7 width=106) (actual time=139.669..145.552 rows=7 loops=1)
+   Group Key: l.grade
+   Buffers: shared hit=78 read=3736 written=3
+   ->  Gather Merge  (cost=14214.09..14215.73 rows=14 width=106) (actual time=139.643..145.486 rows=21 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=78 read=3736 written=3
+         ->  Sort  (cost=13214.07..13214.09 rows=7 width=106) (actual time=133.118..133.123 rows=7 loops=3)
+               Sort Key: l.grade
+               Sort Method: quicksort  Memory: 26kB
+               Buffers: shared hit=78 read=3736 written=3
+               Worker 0:  Sort Method: quicksort  Memory: 26kB
+               Worker 1:  Sort Method: quicksort  Memory: 26kB
+               ->  Partial HashAggregate  (cost=13213.85..13213.97 rows=7 width=106) (actual time=133.070..133.081 rows=7 loops=3)
+                     Group Key: l.grade
+                     Batches: 1  Memory Usage: 32kB
+                     Buffers: shared hit=64 read=3736 written=3
+                     Worker 0:  Batches: 1  Memory Usage: 32kB
+                     Worker 1:  Batches: 1  Memory Usage: 32kB
+                     ->  Parallel Hash Left Join  (cost=8106.25..12172.19 rows=83333 width=20) (actual time=67.462..115.792 rows=66667 loops=3)
+                           Hash Cond: (l.application_id = cp.application_id)
+                           Buffers: shared hit=64 read=3736 written=3
+                           ->  Parallel Hash Left Join  (cost=4138.54..7985.72 rows=83333 width=22) (actual time=33.840..64.614 rows=66667 loops=3)
+                                 Hash Cond: (l.application_id = ap.application_id)
+                                 Buffers: shared hit=26 read=2752 written=3
+                                 ->  Parallel Index Only Scan using ix_opt_loan_app_cover on loan l  (cost=0.42..3628.86 rows=83333 width=16) (actual time=0.054..13.460 rows=66667 loops=3)
+                                       Heap Fetches: 35
+                                       Buffers: shared hit=11 read=1620
+                                 ->  Parallel Hash  (cost=3096.46..3096.46 rows=83333 width=14) (actual time=32.474..32.475 rows=66667 loops=3)
+                                       Buckets: 262144  Batches: 1  Memory Usage: 11488kB
+                                       Buffers: shared hit=15 read=1132 written=3
+                                       ->  Parallel Index Only Scan using ix_opt_profile_app_cover on applicant_profile ap  (cost=0.42..3096.46 rows=83333 width=14) (actual time=0.061..15.476 rows=66667 loops=3)
+                                             Heap Fetches: 48
+                                             Buffers: shared hit=15 read=1132 written=3
+                           ->  Parallel Hash  (cost=2926.05..2926.05 rows=83333 width=14) (actual time=32.988..32.988 rows=66667 loops=3)
+                                 Buckets: 262144  Batches: 1  Memory Usage: 11488kB
+                                 Buffers: shared hit=8 read=984
+                                 ->  Parallel Index Only Scan using ix_opt_credit_app_cover on credit_profile cp  (cost=0.42..2926.05 rows=83333 width=14) (actual time=0.122..17.351 rows=66667 loops=3)
+                                       Heap Fetches: 50
+                                       Buffers: shared hit=8 read=984
+ Planning:
+   Buffers: shared hit=32
+ Planning Time: 0.375 ms
+ Execution Time: 145.695 ms
+(44 rows)
+
+Time: 146.553 ms
+RESET
+Time: 0.299 ms
+=== Q3 SEQSCAN OFF ===
+DISCARD ALL
+Time: 0.203 ms
+SET
+Time: 0.075 ms
+                                                                                                 QUERY PLAN                                                                                                  
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=14917.80..14917.83 rows=12 width=55) (actual time=182.214..185.711 rows=13 loops=1)
+   Sort Key: (count(*)) DESC
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=60 read=2070
+   ->  Finalize GroupAggregate  (cost=14914.36..14917.58 rows=12 width=55) (actual time=182.160..185.698 rows=13 loops=1)
+         Group Key: la.purpose
+         Buffers: shared hit=60 read=2070
+         ->  Gather Merge  (cost=14914.36..14917.16 rows=24 width=55) (actual time=182.137..185.645 rows=36 loops=1)
+               Workers Planned: 2
+               Workers Launched: 2
+               Buffers: shared hit=60 read=2070
+               ->  Sort  (cost=13914.34..13914.37 rows=12 width=55) (actual time=175.836..175.876 rows=12 loops=3)
+                     Sort Key: la.purpose
+                     Sort Method: quicksort  Memory: 26kB
+                     Buffers: shared hit=60 read=2070
+                     Worker 0:  Sort Method: quicksort  Memory: 26kB
+                     Worker 1:  Sort Method: quicksort  Memory: 26kB
+                     ->  Partial HashAggregate  (cost=13913.97..13914.12 rows=12 width=55) (actual time=175.755..175.800 rows=12 loops=3)
+                           Group Key: la.purpose
+                           Batches: 1  Memory Usage: 24kB
+                           Buffers: shared hit=44 read=2070
+                           Worker 0:  Batches: 1  Memory Usage: 24kB
+                           Worker 1:  Batches: 1  Memory Usage: 24kB
+                           ->  Parallel Hash Join  (cost=5860.89..13288.97 rows=83333 width=21) (actual time=112.486..160.058 rows=66667 loops=3)
+                                 Hash Cond: (la.application_id = l.application_id)
+                                 Buffers: shared hit=44 read=2070
+                                 ->  Parallel Index Only Scan using ix_opt_app_purpose_cover on loan_application la  (cost=0.42..7209.75 rows=83333 width=29) (actual time=0.073..19.791 rows=66667 loops=3)
+                                       Heap Fetches: 1
+                                       Buffers: shared hit=4 read=1333
+                                 ->  Parallel Hash  (cost=4818.81..4818.81 rows=83333 width=8) (actual time=111.654..111.690 rows=66667 loops=3)
+                                       Buckets: 262144  Batches: 1  Memory Usage: 9920kB
+                                       Buffers: shared hit=10 read=737
+                                       ->  Parallel Index Only Scan using loan_application_id_key on loan l  (cost=0.42..4818.81 rows=83333 width=8) (actual time=0.415..88.872 rows=66667 loops=3)
+                                             Heap Fetches: 35
+                                             Buffers: shared hit=10 read=737
+ Planning:
+   Buffers: shared hit=20
+ Planning Time: 0.281 ms
+ Execution Time: 185.834 ms
+(39 rows)
+
+Time: 186.644 ms
+RESET
+Time: 0.202 ms
+=== SIZES ===
+ heap_loan_application | ix_purpose_cover | ix_issue_brin | ix_desc_gin | heap_performance | ix_perf_cover 
+-----------------------+------------------+---------------+-------------+------------------+---------------
+ 34 MB                 | 10 MB            | 24 kB         | 240 kB      | 24 MB            | 9944 kB
+(1 row)
+
+Time: 1.124 ms
+=== ALL VISIBLE ===
+        relname        | relpages | relallvisible | pct_all_visible 
+-----------------------+----------+---------------+-----------------
+ credit_profile_detail |     4762 |          4762 |           100.0
+ loan_application      |     4353 |          4352 |           100.0
+ loan_performance      |     3065 |          3064 |           100.0
+ applicant_profile     |     2633 |          2632 |           100.0
+ loan                  |     2467 |          2466 |           100.0
+ credit_profile        |     2165 |          2164 |           100.0
+ settlement            |       61 |            61 |           100.0
+ joint_application     |        6 |             6 |           100.0
+ us_state              |        1 |             0 |             0.0
+ loan_grade            |        1 |             1 |           100.0
+ loan_purpose_ref      |        0 |             0 |                
+ loan_status_ref       |        0 |             0 |                
+ hardship              |        1 |             1 |           100.0
+ rejected_application  |        0 |             0 |                
+(14 rows)
+
+Time: 4.428 ms
+=== CORRELATION ===
+    tablename     |   attname   | correlation 
+------------------+-------------+-------------
+ loan             | grade       |      0.2612
+ loan             | loan_status |      0.5398
+ loan_application | issue_date  |     -0.9119
+ loan_application | purpose     |      0.3845
+(4 rows)
+
+Time: 9.674 ms
+=== INDEX USAGE ===
+      table_name       |                index_name                | idx_scan | idx_tup_read | idx_tup_fetch | index_size 
+-----------------------+------------------------------------------+----------+--------------+---------------+------------
+ loan_application      | loan_application_pkey                    |  1004189 |      4804146 |       1002341 | 5960 kB
+ loan                  | loan_pkey                                |   275204 |       875200 |        257494 | 5960 kB
+ loan_purpose_ref      | loan_purpose_ref_pkey                    |   250030 |       250030 |        250030 | 16 kB
+ loan_status_ref       | loan_status_ref_pkey                     |   250021 |       250021 |        250021 | 16 kB
+ loan_grade            | loan_grade_pkey                          |    50070 |        50000 |         50000 | 16 kB
+ loan                  | loan_application_id_key                  |      105 |       632764 |            55 | 5960 kB
+ us_state              | us_state_pkey                            |      102 |          102 |           102 | 16 kB
+ applicant_profile     | applicant_profile_application_id_key     |       85 |       600084 |            87 | 5960 kB
+ loan_performance      | loan_performance_loan_id_key             |       50 |       600048 |            66 | 5960 kB
+ credit_profile_detail | credit_profile_detail_application_id_key |       25 |      1200009 |             1 | 5960 kB
+ loan                  | ix_opt_loan_app_cover                    |       23 |       144521 |            23 | 13 MB
+ applicant_profile     | ix_opt_profile_app_cover                 |       22 |       139803 |            30 | 9168 kB
+ credit_profile        | credit_profile_application_id_key        |       18 |       600017 |            52 | 5960 kB
+ joint_application     | joint_application_application_id_key     |       16 |           12 |             0 | 40 kB
+ loan_performance      | loan_performance_pkey                    |       15 |       800001 |            65 | 4408 kB
+ credit_profile_detail | credit_profile_detail_pkey               |       12 |       800000 |             0 | 4408 kB
+ settlement            | settlement_loan_id_key                   |       12 |            8 |             0 | 240 kB
+ loan_performance      | ix_opt_perf_loan_cover                   |        8 |            8 |             0 | 9944 kB
+ hardship              | hardship_loan_id_key                     |        8 |            8 |             0 | 16 kB
+ applicant_profile     | applicant_profile_pkey                   |        5 |            2 |             2 | 4408 kB
+ credit_profile        | ix_opt_credit_app_cover                  |        4 |       122862 |             0 | 7936 kB
+ credit_profile        | credit_profile_pkey                      |        3 |            0 |             0 | 4408 kB
+ loan_application      | ix_opt_app_purpose_cover                 |        2 |       123194 |             1 | 10 MB
+ loan                  | ix_opt_loan_status_cover                 |        1 |        35090 |             6 | 9736 kB
+ loan_application      | ix_opt_app_desc_gin                      |        1 |            1 |             0 | 240 kB
+ loan_application      | ix_opt_app_issue_brin                    |        1 |        43530 |             0 | 24 kB
+ settlement            | settlement_pkey                          |        0 |            0 |             0 | 144 kB
+ joint_application     | joint_application_pkey                   |        0 |            0 |             0 | 32 kB
+ rejected_application  | idx_rejected_date_brin                   |        0 |            0 |             0 | 24 kB
+ hardship              | hardship_pkey                            |        0 |            0 |             0 | 16 kB
+ rejected_application  | rejected_application_pkey                |        0 |            0 |             0 | 8192 bytes
+ rejected_application  | idx_rejected_state                       |        0 |            0 |             0 | 8192 bytes
+ rejected_application  | idx_rejected_risk_score                  |        0 |            0 |             0 | 8192 bytes
+(33 rows)
+
+Time: 7.644 ms

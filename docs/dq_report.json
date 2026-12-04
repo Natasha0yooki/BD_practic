@@ -1,0 +1,23 @@
+{
+  "row_counts": {
+    "loan_application": 200000,
+    "loan": 200000,
+    "applicant_profile": 200000,
+    "credit_profile": 200000,
+    "loan_performance": 200000,
+    "credit_profile_detail": 200000,
+    "joint_application": 511,
+    "hardship": 31,
+    "settlement": 5840,
+    "rejected_application": 0,
+    "loan_grade": 35
+  },
+  "null_violations": {},
+  "duplicate_keys": {},
+  "orphan_rows": {},
+  "anomalies": {
+    "credit_profile_negative_dti_allowed": 0
+  },
+  "verdict": "PASS",
+  "total_rows": 1206417
+}
