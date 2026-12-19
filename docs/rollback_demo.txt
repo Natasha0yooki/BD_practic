@@ -1,0 +1,21 @@
+﻿python : 16:32:49 | INFO    | Read/Write Splitting: логический (один инстанс) (primary=localhost:5432/lending_club, replica=localhost:5432/lending_club)
+строка:1 знак:1
++ python python/db_access.py --demo-rollback *> docs/rb_raw.txt
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (16:32:49 | INFO...2/lending_club):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+16:32:49 | INFO    | Бизнес-триггеры на credit.loan: есть
+16:32:49 | INFO    | --- Сценарий: CHECK loan.term IN (36,60): term=45
+16:32:49 | ERROR   | ROLLBACK: транзакция откачена. SQLSTATE=23514: new row for relation "loan_application" violates check constraint "loan_application_term_check"
+16:32:49 | INFO    | Ожидаемое поведение: исключение перехвачено, ROLLBACK выполнен
+16:32:49 | INFO    | --- Сценарий: CHECK loan_amnt > 0: сумма -500
+16:32:49 | ERROR   | ROLLBACK: транзакция откачена. SQLSTATE=23514: new row for relation "loan_application" violates check constraint "loan_application_loan_amnt_check"
+16:32:49 | INFO    | Ожидаемое поведение: исключение перехвачено, ROLLBACK выполнен
+16:32:49 | INFO    | --- Сценарий: FK loan_grade: несуществующий грейд Z9
+16:32:49 | ERROR   | ROLLBACK: транзакция откачена. SQLSTATE=23503: insert or update on table "loan" violates foreign key constraint "loan_grade_sub_grade_fkey"
+16:32:49 | INFO    | Ожидаемое поведение: исключение перехвачено, ROLLBACK выполнен
+16:32:49 | INFO    | --- Сценарий: Бизнес-триггер: сумма > 50% годового дохода
+16:32:49 | ERROR   | ROLLBACK: транзакция откачена. SQLSTATE=23514: Сумма кредита 30000.00 превышает 50% годового дохода заёмщика (доход 20000.00, максимум 10000.00)
+16:32:49 | INFO    | Ожидаемое поведение: исключение перехвачено, ROLLBACK выполнен
+16:32:49 | INFO    | Строк в credit.loan до=200,000 после=200,000 -> целостность сохранена

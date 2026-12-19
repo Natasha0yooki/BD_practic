@@ -1,0 +1,18 @@
+﻿ db_user  |    table_name     | operation |  row_pk  |          event_time           
+----------+-------------------+-----------+----------+-------------------------------
+ postgres | credit_profile    | DELETE    | 200003   | 2026-12-19 12:41:56.781251+00
+ postgres | applicant_profile | DELETE    | 200003   | 2026-12-19 12:41:56.781251+00
+ postgres | loan_application  | DELETE    | 68617062 | 2026-12-19 12:41:56.781251+00
+ postgres | loan              | DELETE    | 68617062 | 2026-12-19 12:41:56.781251+00
+ postgres | loan              | INSERT    | 68617062 | 2026-12-19 12:41:27.964216+00
+ postgres | credit_profile    | INSERT    | 200003   | 2026-12-19 12:41:27.964216+00
+ postgres | applicant_profile | INSERT    | 200003   | 2026-12-19 12:41:27.964216+00
+ postgres | loan_application  | INSERT    | 68617062 | 2026-12-19 12:41:27.964216+00
+ postgres | settlement        | TRUNCATE  |          | 2026-12-19 12:27:39.983664+00
+ postgres | hardship          | TRUNCATE  |          | 2026-12-19 12:27:39.983664+00
+ postgres | loan              | TRUNCATE  |          | 2026-12-19 12:27:39.983664+00
+ postgres | credit_profile    | TRUNCATE  |          | 2026-12-19 12:27:39.983664+00
+ postgres | applicant_profile | TRUNCATE  |          | 2026-12-19 12:27:39.983664+00
+ postgres | loan_application  | TRUNCATE  |          | 2026-12-19 12:27:39.983664+00
+(14 rows)
+

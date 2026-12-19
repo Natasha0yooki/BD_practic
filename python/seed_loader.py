@@ -848,6 +848,9 @@ def main() -> int:
     args = p.parse_args()
 
     setup_logging(args.verbose)
+    if args.mode == "csv" and not os.path.exists(args.csv):
+        LOG.error("Файл не найден: %s — загрузка отменена, данные не тронуты.", args.csv)
+        return 2
     started = time.time()
     rng = random.Random(args.seed)
 
