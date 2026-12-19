@@ -20,7 +20,6 @@ python/load_csv.py
 python/prepare_data.py
 python/seed.py
 python/recover_explain.py
-# Промежуточные файлы замеров и секреты
 docs/explain_run_?.txt
 docs/raw_*.txt
 docs/queries_run.txt
