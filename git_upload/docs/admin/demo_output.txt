@@ -1,0 +1,364 @@
+
+######## 0. ТЕСТОВЫЕ ДАННЫЕ ########
+--- etl_user: справочник грейдов (загрузка) ---
+--- operator_user: регистрирует заявки и профили заявителей ---
+--- etl_user: кредитная история приходит из бюро (оператору запрещена) ---
+--- db_admin_user: выдача кредитов (лимит 50% дохода соблюдён) ---
+
+######## 1. РАСЧЁТ КРЕДИТНОГО РИСКА ########
+ loan_id | funded_amnt | annual_inc |  dti  |  lti  |  risk  
+---------+-------------+------------+-------+-------+--------
+    1001 |    10000.00 |   80000.00 | 12.00 | 0.125 | LOW
+    1002 |    15000.00 |   50000.00 | 22.00 | 0.300 | MEDIUM
+    1003 |    20000.00 |   45000.00 | 28.00 | 0.444 | HIGH
+(3 rows)
+
+--- граничные случаи формулы: risk_level(кредит, доход, dti) ---
+  case_description  |  risk  
+--------------------+--------
+ LTI 0.10, DTI 10   | LOW
+ LTI 0.25, DTI 10   | MEDIUM
+ LTI 0.10, DTI 25   | MEDIUM
+ LTI 0.45, DTI 5    | HIGH
+ LTI 0.10, DTI 31   | HIGH
+ доход NULL         | HIGH
+ доход 0            | HIGH
+ DTI NULL, LTI 0.10 | LOW
+(8 rows)
+
+--- несуществующий кредит ---
+demo_tests.sql:78: ERROR:  Кредит с loan_id = 999999 не найден
+CONTEXT:  PL/pgSQL function calc_credit_risk(bigint) line 15 at RAISE
+
+######## 2. ТРИГГЕР: сумма кредита <= 50% годового дохода (выдаёт db_admin_user) ########
+--- INSERT: 30000 при доходе 40000 (лимит 20000) -> ОШИБКА ---
+demo_tests.sql:87: ERROR:  Сумма кредита 30000.00 превышает 50% годового дохода заёмщика (доход 40000.00, максимум 20000.00)
+HINT:  Уменьшите сумму кредита до 20000.00 или ниже
+CONTEXT:  PL/pgSQL function trg_check_loan_income_limit() line 32 at RAISE
+--- INSERT: ровно 50% (20000 при 40000) -> ПРОХОДИТ ---
+--- UPDATE: поднять сумму кредита 1001 до 50000 (лимит 40000) -> ОШИБКА ---
+demo_tests.sql:94: ERROR:  Сумма кредита 50000.00 превышает 50% годового дохода заёмщика (доход 80000.00, максимум 40000.00)
+HINT:  Уменьшите сумму кредита до 40000.00 или ниже
+CONTEXT:  PL/pgSQL function trg_check_loan_income_limit() line 32 at RAISE
+--- INSERT: заявка 5 без профиля/дохода -> ОШИБКА ---
+demo_tests.sql:98: ERROR:  Нельзя выдать кредит 1005 (заявка 5): годовой доход заёмщика не указан или равен 0, проверить лимит 50% невозможно
+HINT:  Сначала внесите доход заёмщика в applicant_profile.annual_inc
+CONTEXT:  PL/pgSQL function trg_check_loan_income_limit() line 23 at RAISE
+--- UPDATE статуса (сумма не менялась) -> ПРОХОДИТ ---
+
+######## 3. АУДИТ ########
+--- журнал изменений данных: кто, когда, что ---
+ audit_id |   time   |    db_user    |    table_name     | operation | row_pk | changed_columns 
+----------+----------+---------------+-------------------+-----------+--------+-----------------
+      133 | 11:56:20 | operator_user | loan_application  | INSERT    | 1      | ∅
+      134 | 11:56:20 | operator_user | loan_application  | INSERT    | 2      | ∅
+      135 | 11:56:20 | operator_user | loan_application  | INSERT    | 3      | ∅
+      136 | 11:56:20 | operator_user | loan_application  | INSERT    | 4      | ∅
+      137 | 11:56:20 | operator_user | loan_application  | INSERT    | 5      | ∅
+      138 | 11:56:20 | operator_user | applicant_profile | INSERT    | 1      | ∅
+      139 | 11:56:20 | operator_user | applicant_profile | INSERT    | 2      | ∅
+      140 | 11:56:20 | operator_user | applicant_profile | INSERT    | 3      | ∅
+      141 | 11:56:20 | operator_user | applicant_profile | INSERT    | 4      | ∅
+      142 | 11:56:20 | db_admin_user | loan              | INSERT    | 1001   | ∅
+      143 | 11:56:20 | db_admin_user | loan              | INSERT    | 1002   | ∅
+      144 | 11:56:20 | db_admin_user | loan              | INSERT    | 1003   | ∅
+      145 | 11:56:20 | db_admin_user | loan_performance  | INSERT    | 1      | ∅
+      146 | 11:56:20 | db_admin_user | loan_performance  | INSERT    | 2      | ∅
+      147 | 11:56:20 | db_admin_user | loan_performance  | INSERT    | 3      | ∅
+      148 | 11:56:20 | db_admin_user | loan              | INSERT    | 1004   | ∅
+      149 | 11:56:20 | db_admin_user | loan              | UPDATE    | 1003   | {loan_status}
+      150 | 11:56:20 | operator_user | applicant_profile | UPDATE    | 1      | {annual_inc}
+      151 | 11:56:20 | db_admin_user | hardship          | INSERT    | 1      | ∅
+      152 | 11:56:20 | db_admin_user | loan_application  | DELETE    | 5      | ∅
+(20 rows)
+
+--- пример UPDATE: старые и новые данные (JSONB) ---
+-[ RECORD 1 ]---+--------------------------------------
+audit_id        | 150
+db_user         | operator_user
+table_name      | applicant_profile
+operation       | UPDATE
+row_pk          | 1
+changed_columns | {annual_inc}
+old_data        | {                                    +
+                |     "zip_code": "945xx",             +
+                |     "emp_title": "Тестовый инженер", +
+                |     "addr_state": "CA",              +
+                |     "annual_inc": 80000.00,          +
+                |     "emp_length": "5 years",         +
+                |     "profile_id": 1,                 +
+                |     "application_id": 1,             +
+                |     "home_ownership": "RENT",        +
+                |     "verification_status": "Verified"+
+                | }
+new_data        | {                                    +
+                |     "zip_code": "945xx",             +
+                |     "emp_title": "Тестовый инженер", +
+                |     "addr_state": "CA",              +
+                |     "annual_inc": 90000.00,          +
+                |     "emp_length": "5 years",         +
+                |     "profile_id": 1,                 +
+                |     "application_id": 1,             +
+                |     "home_ownership": "RENT",        +
+                |     "verification_status": "Verified"+
+                | }
+
+--- сводка активности по пользователям/таблицам ---
+    db_user    |    table_name     | operation | count 
+---------------+-------------------+-----------+-------
+ db_admin_user | hardship          | INSERT    |     1
+ db_admin_user | loan              | INSERT    |     4
+ db_admin_user | loan              | UPDATE    |     1
+ db_admin_user | loan_application  | DELETE    |     1
+ db_admin_user | loan_performance  | INSERT    |     3
+ operator_user | applicant_profile | INSERT    |     4
+ operator_user | applicant_profile | UPDATE    |     1
+ operator_user | loan_application  | INSERT    |     5
+(8 rows)
+
+--- попытка подделать журнал под db_admin -> ОШИБКА ---
+demo_tests.sql:140: ERROR:  permission denied for table audit_log
+demo_tests.sql:141: ERROR:  permission denied for table audit_log
+--- попытка подделать журнал под суперпользователем -> ОШИБКА триггера ---
+demo_tests.sql:145: ERROR:  audit_log доступен только для добавления: операция DELETE запрещена
+CONTEXT:  PL/pgSQL function trg_audit_log_immutable() line 3 at RAISE
+demo_tests.sql:146: ERROR:  audit_log доступен только для добавления: операция TRUNCATE запрещена
+CONTEXT:  PL/pgSQL function trg_audit_log_immutable() line 3 at RAISE
+--- журнал DDL: структура и права (последние события) ---
+demo_tests.sql:150: ERROR:  must be owner of table loan
+demo_tests.sql:151: ERROR:  index "idx_demo_tmp" does not exist
+demo_tests.sql:152: WARNING:  no privileges were granted for "loan_grade"
+    db_user    | operation |        table_name        |   command   
+---------------+-----------+--------------------------+-------------
+ db_admin_user | DDL       | GRANT                    | GRANT
+ postgres      | DDL       | GRANT                    | GRANT
+ postgres      | DDL       | GRANT                    | GRANT
+ postgres      | DDL       | GRANT                    | GRANT
+ postgres      | DDL       | mart.v_risk_mart_analyst | CREATE VIEW
+(5 rows)
+
+
+######## 4. ДОКАЗАТЕЛЬСТВА РАЗГРАНИЧЕНИЯ ПРАВ ########
+
+=== r_credit_analyst (analyst_user) ===
+[OK ] обезличенное представление: псевдоним вместо id, диапазон вместо дохода
+       pid        | loan_amnt | grade | income_band | addr_state |  dti  | risk_level 
+------------------+-----------+-------+-------------+------------+-------+------------
+ 072b0a58273a32cf |  30000.00 | E     | 30k-60k     | FL         | 35.00 | HIGH
+ 947b6f2cad25614e |  10000.00 | A     | 60k-100k    | CA         | 12.00 | LOW
+ 989882ca697202d8 |  20000.00 | D     | 30k-60k     | NY         | 28.00 | HIGH
+ f46edfbaae5fe1b5 |  15000.00 | B     | 30k-60k     | TX         | 22.00 | MEDIUM
+(4 rows)
+
+[OK ] представления соединяются по pid
+ joined_rows 
+-------------
+           3
+(1 row)
+
+[OK ] открытые справочники
+ grades 
+--------
+     35
+(1 row)
+
+[ERR] базовая таблица loan
+demo_tests.sql:173: ERROR:  permission denied for table loan
+[ERR] точный доход
+demo_tests.sql:175: ERROR:  permission denied for table applicant_profile
+[ERR] ПДн-поле zip_code
+demo_tests.sql:177: ERROR:  permission denied for table applicant_profile
+[ERR] audit_log
+demo_tests.sql:179: ERROR:  permission denied for table audit_log
+[ERR] секрет псевдонимов
+demo_tests.sql:181: ERROR:  permission denied for table app_secret
+[ERR] запись
+demo_tests.sql:183: ERROR:  permission denied for table loan
+[ERR] функция по loan_id
+demo_tests.sql:185: ERROR:  permission denied for function calc_credit_risk
+[ERR] в представлении нет столбцов ПДн
+demo_tests.sql:187: ERROR:  column "emp_title" does not exist
+LINE 1: SELECT emp_title FROM credit.v_analyst_loans;
+               ^
+[ERR] витрина напрямую (loan_id, profile_id, точный доход)
+demo_tests.sql:189: ERROR:  permission denied for materialized view mv_borrower_risk_mart
+
+=== r_operator (operator_user) ===
+[OK ] чтение заявок и расчёт риска
+ loan_id |  risk  
+---------+--------
+    1001 | LOW
+    1002 | MEDIUM
+(2 rows)
+
+[ERR] DELETE
+demo_tests.sql:198: ERROR:  permission denied for table loan_application
+[ERR] INSERT кредита
+demo_tests.sql:201: ERROR:  permission denied for table loan
+[ERR] UPDATE кредитной истории
+demo_tests.sql:203: ERROR:  permission denied for table credit_profile
+[ERR] UPDATE платежей
+demo_tests.sql:205: ERROR:  permission denied for table loan_performance
+[ERR] журнал и витрина
+demo_tests.sql:207: ERROR:  permission denied for table audit_log
+demo_tests.sql:208: ERROR:  permission denied for schema mart
+LINE 1: SELECT * FROM mart.mv_borrower_risk_mart;
+                      ^
+[ERR] обезличенные представления аналитика
+demo_tests.sql:210: ERROR:  permission denied for view v_analyst_loans
+
+=== r_credit_committee (committee_user) ===
+[OK ] чтение данных для решения
+ application_id |     emp_title     | emp_length | annual_inc | addr_state 
+----------------+-------------------+------------+------------+------------
+              1 | Тестовый инженер  | 5 years    |   90000.00 | CA
+              2 | Тестовый менеджер | 2 years    |   50000.00 | TX
+(2 rows)
+
+[ERR] zip_code (скрыт)
+demo_tests.sql:219: ERROR:  permission denied for table applicant_profile
+[ERR] SELECT * (в таблице есть скрытый столбец)
+demo_tests.sql:221: ERROR:  permission denied for table applicant_profile
+[ERR] url заявки (скрыт)
+demo_tests.sql:223: ERROR:  permission denied for table loan_application
+[ERR] любая запись
+demo_tests.sql:225: ERROR:  permission denied for table loan
+demo_tests.sql:226: ERROR:  permission denied for table settlement
+demo_tests.sql:227: ERROR:  permission denied for table hardship
+[ERR] журнал, секрет
+demo_tests.sql:229: ERROR:  permission denied for table audit_log
+demo_tests.sql:230: ERROR:  permission denied for table app_secret
+
+=== r_db_admin (db_admin_user) ===
+[OK ] чтение журнала и данных
+ audit_rows 
+------------
+        153
+(1 row)
+
+ loans 
+-------
+     4
+(1 row)
+
+[ERR] изменение журнала
+demo_tests.sql:240: ERROR:  permission denied for table audit_log
+[ERR] секрет псевдонимов (админ не может раскрыть псевдонимы)
+demo_tests.sql:242: ERROR:  permission denied for table app_secret
+[ERR] REFRESH напрямую: GRANT ALL не делает владельцем
+demo_tests.sql:244: ERROR:  must be owner of materialized view mv_borrower_risk_mart
+
+=== роль без членства ===
+demo_tests.sql:251: ERROR:  permission denied for schema credit
+LINE 1: SELECT count(*) FROM credit.loan;
+                             ^
+demo_tests.sql:252: ERROR:  permission denied for schema credit
+LINE 1: SELECT * FROM credit.v_analyst_loans;
+                      ^
+
+######## 5. ВИТРИНА: REFRESH через функцию владельца ########
+                            refresh_risk_mart                             
+--------------------------------------------------------------------------
+ Витрина обновлена: режим CONCURRENTLY, 15 мс, пользователь db_admin_user
+(1 row)
+
+--- второй вызов (CONCURRENTLY) ---
+                            refresh_risk_mart                            
+-------------------------------------------------------------------------
+ Витрина обновлена: режим CONCURRENTLY, 7 мс, пользователь db_admin_user
+(1 row)
+
+    db_user    |          command          |         table_name         
+---------------+---------------------------+----------------------------
+ postgres      | REFRESH MATERIALIZED VIEW | mart.mv_borrower_risk_mart
+ postgres      | REFRESH MATERIALIZED VIEW | mart.mv_borrower_risk_mart
+ db_admin_user | REFRESH MATERIALIZED VIEW | mart.mv_borrower_risk_mart
+ db_admin_user | REFRESH MATERIALIZED VIEW | mart.mv_borrower_risk_mart
+(4 rows)
+
+[OK ] комитет читает витрину
+ loan_id | grade | risk_level 
+---------+-------+------------
+    1001 | A     | LOW
+    1002 | B     | MEDIUM
+    1003 | D     | MEDIUM
+    1004 | E     | HIGH
+(4 rows)
+
+[OK ] аналитик читает витрину через обезличенное представление; видны обе модели риска
+       pid        | income_band | grade | risk_by_grade_dti | risk_by_lti_dti 
+------------------+-------------+-------+-------------------+-----------------
+ 072b0a58273a32cf | 30k-60k     | E     | HIGH              | HIGH
+ 947b6f2cad25614e | 60k-100k    | A     | LOW               | LOW
+ 989882ca697202d8 | 30k-60k     | D     | MEDIUM            | HIGH
+ f46edfbaae5fe1b5 | 30k-60k     | B     | MEDIUM            | MEDIUM
+(4 rows)
+
+--- псевдоним скрывает идентификатор: настоящие application_id = 1..4, аналитик видит только pid ---
+ real_application_id 
+---------------------
+                   1
+                   2
+                   3
+                   4
+(4 rows)
+
+       pid        | pid_len 
+------------------+---------
+ 072b0a58273a32cf |      16
+ 947b6f2cad25614e |      16
+ 989882ca697202d8 |      16
+ f46edfbaae5fe1b5 |      16
+(4 rows)
+
+
+######## 6. РЕЖИМ МАССОВОЙ ЗАГРУЗКИ (r_etl_loader) ########
+Сравнение: 5000 кредитов (4 таблицы) через db_admin_user (триггер 50% + аудит) и через etl_user.
+--- db_admin_user ---
+Time: 0.029 ms
+Time: 589.976 ms
+Time: 578.813 ms
+Time: 505.947 ms
+Time: 854.957 ms
+Time: 0.072 ms
+--- etl_user: те же 5000 (+ кредиты, нарушающие 50%: допустимо для истории) ---
+Time: 0.030 ms
+Time: 176.125 ms
+Time: 250.607 ms
+Time: 204.266 ms
+Time: 458.079 ms
+ log_bulk_load 
+---------------
+ ∅
+(1 row)
+
+Time: 0.614 ms
+Time: 0.044 ms
+--- в журнале: построчные записи администратора и ОДНА запись пакета загрузчика ---
+    db_user    | operation | audit_rows 
+---------------+-----------+------------
+ db_admin_user | INSERT    |      20000
+ etl_user      | BULK_LOAD |          1
+(2 rows)
+
+--- запись пакета ---
+ db_user  | table_name | operation |                              new_data                               
+----------+------------+-----------+---------------------------------------------------------------------
+ etl_user | loan       | BULK_LOAD | {"rows": 5000, "source": "demo generate_series", "bulk_load": true}
+(1 row)
+
+--- ограничения целостности у загрузчика работают (дубль PK, CHECK, FK) -> ОШИБКИ ---
+demo_tests.sql:326: ERROR:  duplicate key value violates unique constraint "loan_application_pkey"
+DETAIL:  Key (application_id)=(200001) already exists.
+demo_tests.sql:327: ERROR:  new row for relation "loan_application" violates check constraint "loan_application_loan_amnt_check"
+DETAIL:  Failing row contains (299999, -5.00, 36, null, null, null, 2017-01-01, null, null, null).
+demo_tests.sql:328: ERROR:  insert or update on table "loan_application" violates foreign key constraint "fk_application_purpose"
+DETAIL:  Key (purpose)=(no_such_purpose) is not present in table "loan_purpose_ref".
+--- загрузчик не может читать журнал и менять/удалять данные -> ОШИБКИ ---
+demo_tests.sql:330: ERROR:  permission denied for table audit_log
+demo_tests.sql:331: ERROR:  permission denied for table loan
+demo_tests.sql:332: ERROR:  permission denied for table loan_application
+--- обычный пользователь не получает обход: триггер 50% действует (оператору INSERT кредита закрыт правами, админу — триггером) ---
+demo_tests.sql:338: ERROR:  Сумма кредита 10000.00 превышает 50% годового дохода заёмщика (доход 15000.00, максимум 7500.00)
+HINT:  Уменьшите сумму кредита до 7500.00 или ниже
+CONTEXT:  PL/pgSQL function trg_check_loan_income_limit() line 32 at RAISE

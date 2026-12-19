@@ -1,0 +1,218 @@
+      extname       | extversion 
+--------------------+------------
+ pg_stat_statements | 1.10
+ plpgsql            | 1.0
+(2 rows)
+
+ shared_preload_libraries 
+--------------------------
+ pg_stat_statements
+(1 row)
+
+ track_functions 
+-----------------
+ all
+(1 row)
+
+                                      query                                       | calls | total_ms | mean_ms  | rows 
+----------------------------------------------------------------------------------+-------+----------+----------+------
+ SELECT CASE WHEN lti < $1 THEN $2 WHEN lti < $3 THEN $4 WHEN lti < $5 THEN $6 WH |     1 |  1111.19 | 1111.186 |    5
+ SELECT CASE WHEN m.dti < $1 THEN $2 WHEN m.dti < $3 THEN $4 WHEN m.dti < $5 THEN |     1 |   726.74 |  726.736 |    4
+ SELECT count(*) FROM credit.v_analyst_loans WHERE grade=$1                       |     1 |   114.29 |  114.287 |    1
+ select count(*) from credit.loan                                                 |     1 |    36.48 |   36.482 |    1
+ INSERT INTO credit.audit_log (event_time, db_user, table_schema, table_name, ope |    31 |     2.82 |    0.091 |   31
+ INSERT INTO credit.audit_log (event_time, db_user, table_schema, table_name, ope |     7 |     0.32 |    0.046 |    7
+(6 rows)
+
+                                      query                                       | calls | mean_ms  | total_ms 
+----------------------------------------------------------------------------------+-------+----------+----------
+ INSERT INTO credit.audit_log (event_time, db_user, table_schema, table_name, ope |    31 |    0.091 |     2.82
+ INSERT INTO credit.audit_log (event_time, db_user, table_schema, table_name, ope |     7 |    0.046 |     0.32
+ select count(*) from credit.loan                                                 |     1 |   36.482 |    36.48
+ SELECT count(*) FROM credit.v_analyst_loans WHERE grade=$1                       |     1 |  114.287 |   114.29
+ SELECT CASE WHEN lti < $1 THEN $2 WHEN lti < $3 THEN $4 WHEN lti < $5 THEN $6 WH |     1 | 1111.186 |  1111.19
+ SELECT CASE WHEN m.dti < $1 THEN $2 WHEN m.dti < $3 THEN $4 WHEN m.dti < $5 THEN |     1 |  726.736 |   726.74
+(6 rows)
+
+                                 query                                  | calls | shared_blks_read | shared_blks_hit | hit_pct | temp_blks_written | read_from_disk 
+------------------------------------------------------------------------+-------+------------------+-----------------+---------+-------------------+----------------
+ SELECT CASE WHEN lti < $1 THEN $2 WHEN lti < $3 THEN $4 WHEN lti < $5  |     1 |             2252 |            7098 |    75.9 |              1086 | 18 MB
+ SELECT CASE WHEN m.dti < $1 THEN $2 WHEN m.dti < $3 THEN $4 WHEN m.dti |     1 |             2156 |            7136 |    76.8 |                 0 | 17 MB
+ SELECT count(*) FROM credit.v_analyst_loans WHERE grade=$1             |     1 |              930 |            3689 |    79.9 |                 0 | 7440 kB
+ select count(*) from credit.loan                                       |     1 |              241 |               3 |     1.2 |                 0 | 1928 kB
+ INSERT INTO credit.audit_log (event_time, db_user, table_schema, table |    31 |               22 |             318 |    93.5 |                 0 | 176 kB
+ INSERT INTO credit.audit_log (event_time, db_user, table_schema, table |     7 |                0 |              42 |   100.0 |                 0 | 0 bytes
+(6 rows)
+
+    rolname    | calls | total_ms 
+---------------+-------+----------
+ postgres      |   147 | 27740.43
+ db_admin_user |    13 |  5242.03
+ analyst_user  |     3 |   470.72
+(3 rows)
+
+        relname        | seq_scan | idx_scan | idx_scan_pct | n_tup_ins | n_tup_upd | n_tup_del | n_live_tup | n_dead_tup | last_autovacuum | last_autoanalyze 
+-----------------------+----------+----------+--------------+-----------+-----------+-----------+------------+------------+-----------------+------------------
+ loan                  |       34 |       55 |         61.8 |         0 |         0 |         0 |     300000 |          0 |                 | 
+ applicant_profile     |        9 |       23 |         71.9 |         0 |         0 |         0 |     300000 |          0 |                 | 
+ loan_application      |        9 |       23 |         71.9 |         0 |         0 |         0 |     300000 |          0 |                 | 
+ mv_borrower_risk_mart |       16 |       12 |         42.9 |    300000 |         0 |         0 |     300000 |          0 |                 | 
+ loan_performance      |       13 |       10 |         43.5 |         0 |         0 |         0 |     300000 |          0 |                 | 
+ credit_profile        |        9 |       14 |         60.9 |         0 |         0 |         0 |     300000 |          0 |                 | 
+ settlement            |        3 |        2 |         40.0 |         0 |         0 |         0 |      20926 |          0 |                 | 
+ hardship              |        3 |        2 |         40.0 |         0 |         0 |         0 |       6000 |          0 |                 | 
+ credit_profile_detail |        0 |        0 |              |         0 |         0 |         0 |          0 |          0 |                 | 
+ loan_grade            |        0 |        0 |              |         0 |         0 |         0 |         35 |          0 |                 | 
+ rejected_application  |        0 |        0 |              |         0 |         0 |         0 |     500000 |          0 |                 | 
+ joint_application     |        0 |        0 |              |         0 |         0 |         0 |          0 |          0 |                 | 
+ loan_purpose_ref      |        0 |        0 |              |         0 |         0 |         0 |         14 |          0 |                 | 
+ us_state              |        0 |        0 |              |         0 |         0 |         0 |         51 |          0 |                 | 
+ app_secret            |        0 |        0 |              |         0 |         0 |         0 |          1 |          0 |                 | 
+ loan_status_ref       |        0 |        0 |              |         0 |         0 |         0 |          9 |          0 |                 | 
+ audit_log             |        0 |        0 |              |        38 |         0 |         0 |        170 |          0 |                 | 
+(17 rows)
+
+      table_name       |                index_name                | idx_scan | idx_tup_read | idx_tup_fetch | index_size | is_unique_or_pk 
+-----------------------+------------------------------------------+----------+--------------+---------------+------------+-----------------
+ rejected_application  | idx_rejected_risk_score                  |        0 |            0 |             0 | 15 MB      | f
+ rejected_application  | rejected_application_pkey                |        0 |            0 |             0 | 11 MB      | t
+ rejected_application  | idx_rejected_state                       |        0 |            0 |             0 | 10 MB      | f
+ loan_performance      | loan_performance_pkey                    |        0 |            0 |             0 | 6600 kB    | t
+ applicant_profile     | applicant_profile_pkey                   |        0 |            0 |             0 | 6600 kB    | t
+ credit_profile        | credit_profile_pkey                      |        0 |            0 |             0 | 6600 kB    | t
+ applicant_profile     | idx_applicant_state                      |        0 |            0 |             0 | 6392 kB    | f
+ loan_application      | idx_application_desc_gin                 |        0 |            0 |             0 | 5816 kB    | f
+ loan_application      | idx_application_purpose                  |        0 |            0 |             0 | 1976 kB    | f
+ loan_application      | idx_application_type                     |        0 |            0 |             0 | 1928 kB    | f
+ settlement            | settlement_pkey                          |        0 |            0 |             0 | 480 kB     | t
+ hardship              | hardship_pkey                            |        0 |            0 |             0 | 152 kB     | t
+ rejected_application  | idx_rejected_date_brin                   |        0 |            0 |             0 | 24 kB      | f
+ loan_purpose_ref      | loan_purpose_ref_pkey                    |        0 |            0 |             0 | 16 kB      | t
+ audit_log             | idx_audit_log_time                       |        0 |            0 |             0 | 16 kB      | f
+ audit_log             | audit_log_pkey                           |        0 |            0 |             0 | 16 kB      | t
+ us_state              | us_state_pkey                            |        0 |            0 |             0 | 16 kB      | t
+ audit_log             | idx_audit_log_table                      |        0 |            0 |             0 | 16 kB      | f
+ loan_grade            | loan_grade_pkey                          |        0 |            0 |             0 | 16 kB      | t
+ loan_status_ref       | loan_status_ref_pkey                     |        0 |            0 |             0 | 16 kB      | t
+ app_secret            | app_secret_pkey                          |        0 |            0 |             0 | 16 kB      | t
+ audit_log             | idx_audit_log_user                       |        0 |            0 |             0 | 16 kB      | f
+ credit_profile_detail | credit_profile_detail_application_id_key |        0 |            0 |             0 | 8192 bytes | t
+ joint_application     | joint_application_pkey                   |        0 |            0 |             0 | 8192 bytes | t
+ joint_application     | joint_application_application_id_key     |        0 |            0 |             0 | 8192 bytes | t
+ credit_profile_detail | credit_profile_detail_pkey               |        0 |            0 |             0 | 8192 bytes | t
+ loan                  | idx_loan_grade                           |        1 |        41878 |             0 | 6352 kB    | f
+ loan_application      | idx_application_issue_d                  |        2 |        42949 |             0 | 2032 kB    | f
+ settlement            | settlement_loan_id_key                   |        2 |            2 |             0 | 480 kB     | t
+ hardship              | hardship_loan_id_key                     |        2 |            2 |             0 | 152 kB     | t
+ loan                  | idx_loan_status                          |        4 |       383959 |             0 | 1936 kB    | f
+ loan_performance      | loan_performance_loan_id_key             |       10 |           10 |             0 | 8520 kB    | t
+ mv_borrower_risk_mart | ux_mv_borrower_risk_loan                 |       12 |           12 |             2 | 6600 kB    | t
+ credit_profile        | credit_profile_application_id_key        |       14 |           14 |             0 | 6600 kB    | t
+ loan_application      | loan_application_pkey                    |       21 |       300020 |             0 | 6600 kB    | t
+ applicant_profile     | applicant_profile_application_id_key     |       23 |           23 |             5 | 6600 kB    | t
+ loan                  | loan_application_id_key                  |       24 |           24 |             0 | 6600 kB    | t
+ loan                  | loan_pkey                                |       26 |           26 |             0 | 6600 kB    | t
+(38 rows)
+
+       relname        |       indexrelname       | index_size 
+----------------------+--------------------------+------------
+ rejected_application | idx_rejected_risk_score  | 15 MB
+ rejected_application | idx_rejected_state       | 10 MB
+ applicant_profile    | idx_applicant_state      | 6392 kB
+ loan_application     | idx_application_desc_gin | 5816 kB
+ loan_application     | idx_application_purpose  | 1976 kB
+ loan_application     | idx_application_type     | 1928 kB
+ rejected_application | idx_rejected_date_brin   | 24 kB
+ audit_log            | idx_audit_log_time       | 16 kB
+ audit_log            | idx_audit_log_table      | 16 kB
+ audit_log            | idx_audit_log_user       | 16 kB
+(10 rows)
+
+        relname        | heap_blks_read | heap_blks_hit | heap_hit_pct | idx_blks_read | idx_blks_hit 
+-----------------------+----------------+---------------+--------------+---------------+--------------
+ loan                  |           3684 |         58998 |        94.12 |           371 |          216
+ mv_borrower_risk_mart |          27144 |         28552 |        51.26 |            12 |           27
+ loan_performance      |          25016 |           651 |         2.54 |             7 |           25
+ loan_application      |          11528 |         13690 |        54.29 |           869 |           61
+ applicant_profile     |           7353 |          7375 |        50.07 |            16 |           59
+ credit_profile        |           6973 |          6494 |        48.22 |             9 |           37
+ rejected_application  |           5682 |             1 |         0.02 |             0 |            0
+ settlement            |            432 |           435 |        50.17 |             5 |            1
+ hardship              |            229 |           230 |        50.11 |             5 |            1
+ audit_log             |              5 |            41 |        89.13 |            12 |          148
+ loan_grade            |              1 |             0 |         0.00 |             0 |            0
+ loan_purpose_ref      |              1 |             0 |         0.00 |             0 |            0
+ us_state              |              1 |             0 |         0.00 |             0 |            0
+ loan_status_ref       |              1 |             0 |         0.00 |             0 |            0
+ app_secret            |              1 |             0 |         0.00 |             0 |            0
+ joint_application     |              0 |             0 |              |             0 |            0
+ credit_profile_detail |              0 |             0 |              |             0 |            0
+(17 rows)
+
+ database_size | blks_read | blks_hit | cache_hit_pct | temp_files | temp_bytes 
+---------------+-----------+----------+---------------+------------+------------
+ 385 MB        |     90060 |   153667 |         63.05 |         74 | 307 MB
+(1 row)
+
+        relname        | table_size | indexes_size | total_size 
+-----------------------+------------+--------------+------------
+ rejected_application  | 44 MB      | 36 MB        | 80 MB
+ loan_application      | 39 MB      | 18 MB        | 57 MB
+ mv_borrower_risk_mart | 44 MB      | 6600 kB      | 50 MB
+ loan                  | 29 MB      | 21 MB        | 50 MB
+ loan_performance      | 33 MB      | 15 MB        | 48 MB
+ applicant_profile     | 29 MB      | 19 MB        | 48 MB
+ credit_profile        | 26 MB      | 13 MB        | 39 MB
+ settlement            | 1760 kB    | 960 kB       | 2720 kB
+ hardship              | 944 kB     | 304 kB       | 1248 kB
+ audit_log             | 64 kB      | 64 kB        | 128 kB
+ app_secret            | 16 kB      | 16 kB        | 32 kB
+ loan_status_ref       | 8192 bytes | 16 kB        | 24 kB
+ us_state              | 8192 bytes | 16 kB        | 24 kB
+ loan_purpose_ref      | 8192 bytes | 16 kB        | 24 kB
+ loan_grade            | 8192 bytes | 16 kB        | 24 kB
+ credit_profile_detail | 0 bytes    | 16 kB        | 16 kB
+ joint_application     | 0 bytes    | 16 kB        | 16 kB
+(17 rows)
+
+    funcname    | calls  | total_ms | avg_ms 
+----------------+--------+----------+--------
+ risk_level     | 600000 |  941.227 | 0.0016
+ trg_audit_ddl  |     42 |    7.957 | 0.1895
+ trg_audit_drop |      8 |    2.082 | 0.2603
+(3 rows)
+
+                              table_name                               | operation | events |          first_event          |          last_event           
+-----------------------------------------------------------------------+-----------+--------+-------------------------------+-------------------------------
+ GRANT                                                                 | DDL       |     76 | 2026-12-18 19:10:23.913124+00 | 2026-12-19 11:53:35.419521+00
+ REVOKE                                                                | DDL       |     22 | 2026-12-18 19:10:23.889577+00 | 2026-12-19 11:53:35.419521+00
+ ALTER DEFAULT PRIVILEGES                                              | DDL       |     10 | 2026-12-18 19:10:23.893734+00 | 2026-12-18 19:10:38.213588+00
+ pg_stat_statements                                                    | DDL       |      8 | 2026-12-19 11:53:35.419521+00 | 2026-12-19 11:53:35.419521+00
+ public.pg_stat_statements(boolean)                                    | DDL       |      7 | 2026-12-19 11:53:35.419521+00 | 2026-12-19 11:53:35.419521+00
+ public.pg_stat_statements                                             | DDL       |      7 | 2026-12-19 11:53:35.419521+00 | 2026-12-19 11:53:35.419521+00
+ mart.mv_borrower_risk_mart                                            | DDL       |      5 | 2026-12-18 19:10:25.417711+00 | 2026-12-19 11:53:43.01717+00
+ credit.v_analyst_loans                                                | DDL       |      3 | 2026-12-18 19:10:23.897438+00 | 2026-12-18 19:10:38.185657+00
+ credit.v_analyst_hardship                                             | DDL       |      3 | 2026-12-18 19:10:23.897438+00 | 2026-12-18 19:10:38.185657+00
+ credit.v_analyst_rejected                                             | DDL       |      3 | 2026-12-18 19:10:23.897438+00 | 2026-12-18 19:10:38.185657+00
+ credit.v_analyst_performance                                          | DDL       |      3 | 2026-12-18 19:10:23.897438+00 | 2026-12-18 19:10:38.185657+00
+ credit.v_analyst_settlement                                           | DDL       |      3 | 2026-12-18 19:10:23.897438+00 | 2026-12-18 19:10:38.185657+00
+ credit.v_analyst_credit_detail                                        | DDL       |      3 | 2026-12-18 19:10:23.897438+00 | 2026-12-18 19:10:38.185657+00
+ credit.v_analyst_joint                                                | DDL       |      3 | 2026-12-18 19:10:23.897438+00 | 2026-12-18 19:10:38.185657+00
+ mart.refresh_risk_mart(boolean)                                       | DDL       |      2 | 2026-12-18 19:10:23.84992+00  | 2026-12-18 19:10:38.216831+00
+ credit.income_band(numeric)                                           | DDL       |      2 | 2026-12-18 19:10:23.896784+00 | 2026-12-18 19:10:38.184864+00
+ public.pg_stat_statements_reset()                                     | DDL       |      2 | 2026-12-19 11:53:35.419521+00 | 2026-12-19 11:53:35.419521+00
+ mart.ux_mv_borrower_risk_loan                                         | DDL       |      1 | 2026-12-18 19:10:27.052124+00 | 2026-12-18 19:10:27.052124+00
+ mart.v_risk_mart_analyst                                              | DDL       |      1 | 2026-12-18 19:10:38.216831+00 | 2026-12-18 19:10:38.216831+00
+ credit.app_secret_pkey                                                | DDL       |      1 | 2026-12-18 19:10:23.89423+00  | 2026-12-18 19:10:23.89423+00
+ public.pg_stat_statements_info()                                      | DDL       |      1 | 2026-12-19 11:53:35.419521+00 | 2026-12-19 11:53:35.419521+00
+ public.pg_stat_statements_reset(pg_catalog.oid,pg_catalog.oid,bigint) | DDL       |      1 | 2026-12-19 11:53:35.419521+00 | 2026-12-19 11:53:35.419521+00
+ credit.app_secret                                                     | DDL       |      1 | 2026-12-18 19:10:23.89423+00  | 2026-12-18 19:10:23.89423+00
+ public.pg_stat_statements_info                                        | DDL       |      1 | 2026-12-19 11:53:35.419521+00 | 2026-12-19 11:53:35.419521+00
+ mart                                                                  | DDL       |      1 | 2026-12-18 19:10:23.84818+00  | 2026-12-18 19:10:23.84818+00
+(25 rows)
+
+ audit_log_size | audit_rows 
+----------------+------------
+ 128 kB         |        170
+(1 row)
+
